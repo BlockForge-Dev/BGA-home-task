@@ -1,0 +1,109 @@
+.wallet-panel {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 16px;
+  padding: 25px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  margin-bottom: 20px;
+}
+
+.wallet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wallet-button {
+  min-width: 110px;
+  padding: 11px 14px;
+  background: linear-gradient(135deg, #00b894 0%, #0984e3 100%);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  font-family: 'BlockchainFont', sans-serif;
+}
+
+.wallet-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(9, 132, 227, 0.32);
+}
+
+.wallet-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.wallet-details {
+  display: grid;
+  gap: 12px;
+}
+
+.wallet-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  background: #f3f7fb;
+  border: 1px solid #dce7f3;
+  border-radius: 10px;
+}
+
+.wallet-balance span,
+.wallet-details label {
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.wallet-balance strong {
+  color: #0f766e;
+  font-family: 'TechMono', monospace;
+  font-size: 1.25rem;
+}
+
+.wallet-details textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 92px;
+  padding: 12px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  color: #111827;
+  background: white;
+  font-family: 'TechMono', monospace;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.wallet-empty {
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 0.95rem;
+}
+
+.wallet-message {
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 15px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.wallet-message.success {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.wallet-message.error {
+  background: #fee2e2;
+  color: #991b1b;
+}

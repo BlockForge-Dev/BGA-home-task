@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import './TransactionForm.css';
 import { addTransaction } from '../api/blockchain.api';
+import { signTransaction } from '../utils/crypto';
+import { truncateHash } from '../utils/formatters';
 
-const TransactionForm = ({ onTransactionAdded }) => {
+const TransactionForm = ({ wallet, onTransactionAdded }) => {
   const [formData, setFormData] = useState({
-    fromAddress: '',
     toAddress: '',
     amount: '',
   });
@@ -22,10 +23,22 @@ const TransactionForm = ({ onTransactionAdded }) => {
     setMessage('');
 
     try {
-      await addTransaction(formData.fromAddress, formData.toAddress, formData.amount);
+      if (!wallet?.publicKey || !wallet?.privateKey) {
+        throw new Error('Generate a wallet before creating a transaction');
+      }
+
+      const transaction = {
+        fromAddress: wallet.publicKey,
+        toAddress: formData.toAddress.trim(),
+        amount: Number(formData.amount),
+        timestamp: Date.now(),
+      };
+      const signature = await signTransaction(transaction, wallet.privateKey);
+
+      await addTransaction({ ...transaction, signature });
       setMessage('Transaction added successfully!');
-      setFormData({ fromAddress: '', toAddress: '', amount: '' });
-      onTransactionAdded();
+      setFormData({ toAddress: '', amount: '' });
+      await onTransactionAdded();
     } catch (err) {
       setMessage(err.message || 'Failed to add transaction');
     } finally {
@@ -44,10 +57,9 @@ const TransactionForm = ({ onTransactionAdded }) => {
             type="text"
             id="fromAddress"
             name="fromAddress"
-            value={formData.fromAddress}
-            onChange={handleChange}
-            placeholder="e.g., address1"
-            required
+            value={wallet?.publicKey ? truncateHash(wallet.publicKey, 12) : ''}
+            placeholder="Generate a wallet first"
+            readOnly
           />
         </div>
         
@@ -59,7 +71,7 @@ const TransactionForm = ({ onTransactionAdded }) => {
             name="toAddress"
             value={formData.toAddress}
             onChange={handleChange}
-            placeholder="e.g., address2"
+            placeholder="Recipient public key"
             required
           />
         </div>
@@ -85,8 +97,8 @@ const TransactionForm = ({ onTransactionAdded }) => {
           </div>
         )}
         
-        <button type="submit" className="submit-button" disabled={loading}>
-          {loading ? 'Adding...' : 'Add Transaction'}
+        <button type="submit" className="submit-button" disabled={loading || !wallet?.publicKey}>
+          {loading ? 'Signing...' : 'Sign and Add Transaction'}
         </button>
       </form>
     </div>

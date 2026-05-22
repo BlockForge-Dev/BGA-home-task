@@ -12,6 +12,7 @@ const { apiLimiter } = require("./middleware/rateLimit.middleware");
 
 const apiRoutes = require("./routes");
 const healthRoutes = require("./routes/health.routes");
+const { ready: blockchainReady } = require("./models");
 
 const app = express();
 
@@ -39,20 +40,27 @@ app.use(notFound);
 app.use(errorHandler);
 
 // ── Start server ───────────────────────────────────────────────────────────────
-const server = app.listen(config.port, () => {
-  logger.sysinfo(`Environment : ${config.env}`);
-  logger.info(`Server      : http://localhost:${config.port}`);
-  logger.info(`API         : http://localhost:${config.port}/api`);
-});
+blockchainReady
+  .then(() => {
+    const server = app.listen(config.port, () => {
+      logger.sysinfo(`Environment : ${config.env}`);
+      logger.info(`Server      : http://localhost:${config.port}`);
+      logger.info(`API         : http://localhost:${config.port}/api`);
+    });
 
-server.on("error", (err) => {
-  if (err.code === "EADDRINUSE") {
-    logger.error(`Port ${config.port} is already in use.`);
-    logger.error("Set a different port via PORT= environment variable.");
+    server.on("error", (err) => {
+      if (err.code === "EADDRINUSE") {
+        logger.error(`Port ${config.port} is already in use.`);
+        logger.error("Set a different port via PORT= environment variable.");
+        process.exit(1);
+      } else {
+        throw err;
+      }
+    });
+  })
+  .catch((err) => {
+    logger.error(`Failed to initialise blockchain: ${err.message}`);
     process.exit(1);
-  } else {
-    throw err;
-  }
-});
+  });
 
 module.exports = app;

@@ -130,14 +130,39 @@ All API responses share a common envelope:
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/api/transactions` | Add a pending transaction |
+| POST | `/api/transactions` | Add a signed pending transaction |
 | GET | `/api/transactions/pending` | All pending transactions |
 | GET | `/api/transactions/all` | All confirmed transactions |
 
 **POST `/api/transactions` body:**
 ```json
-{ "fromAddress": "address1", "toAddress": "address2", "amount": 100 }
+{
+  "fromAddress": "04...",
+  "toAddress": "04...",
+  "amount": 100,
+  "timestamp": 1716400000000,
+  "signature": "3045..."
+}
 ```
+
+Unsigned transactions, invalid signatures, and signatures from the wrong wallet are rejected.
+
+### Wallets
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/wallets` | Generate a secp256k1 wallet |
+
+**POST `/api/wallets` response:**
+```json
+{
+  "success": true,
+  "publicKey": "04...",
+  "privateKey": "..."
+}
+```
+
+The public key is the wallet address. The React app keeps the private key in component state only.
 
 ### Mining
 
@@ -147,7 +172,7 @@ All API responses share a common envelope:
 
 **POST `/api/mine` body:**
 ```json
-{ "miningRewardAddress": "miner1" }
+{ "miningRewardAddress": "04..." }
 ```
 
 ### Balance
@@ -211,8 +236,34 @@ PORT=3003 npm run dev
 - Confirm `npm run dev` is running on port 3002
 - Confirm `src/setupProxy.js` target matches `PORT`
 
-**Chain resets on every restart**
-- This is expected until you implement Task 2 (Data Persistence) from INSTRUCTIONS.md
+**Reset persisted chain state**
+- Stop the API server, delete `blockchain.json` from the project root, then start the server again.
+
+---
+
+## Changes
+
+### Cryptographic wallets and signatures
+
+- Added `POST /api/wallets`, implemented through the existing route/controller pattern.
+- Wallets are generated with Node's built-in `crypto.generateKeyPairSync('ec', { namedCurve: 'secp256k1' })`.
+- The wallet address is the uncompressed secp256k1 public key in hex. The private key is the 32-byte private scalar in hex.
+- `Transaction.signTransaction(signingKey)` signs the canonical transaction hash, and `Transaction.isValid()` now verifies positive amounts, sender public key format, signature presence, and signature ownership.
+- `Blockchain.addTransaction()` rejects unsigned or invalid normal transactions before they enter the pending pool.
+- The React wallet panel generates wallets, shows the active public address, fetches the confirmed balance, and signs transactions in browser state before submission.
+
+### Persistence
+
+- Added `services/persistence.service.js` with `save(blockchain)`, `load()`, and `clear()`.
+- The saved state lives in `blockchain.json` at the project root and includes `chain`, `pendingTransactions`, `difficulty`, `miningReward`, and metadata.
+- Startup attempts to restore persisted state in `models/index.js`. Missing files start fresh; corrupt JSON, invalid chain data, or invalid pending transactions are logged and ignored.
+- Successful transaction adds and mining writes are persisted through `services/blockchain.service.js`, keeping file I/O out of controllers and `server.js`.
+
+### Known limitations
+
+- Wallet private keys are intentionally session-only; refreshing the browser loses the active wallet.
+- The demo blockchain does not enforce account balances before allowing spends.
+- Mining still allows a non-wallet reward address when no wallet is selected, preserving the original default mining flow.
 
 ---
 

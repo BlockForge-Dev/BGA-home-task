@@ -1,20 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
 import './App.css';
 
 import BlockchainViewer from './components/BlockchainViewer';
 import TransactionForm from './components/TransactionForm';
 import StatsPanel from './components/StatsPanel';
 import Header from './components/Header';
+import Wallet from './components/Wallet';
 
 import useBlockchain from './hooks/useBlockchain';
 import { mineBlock } from './api/blockchain.api';
 
 function App() {
   const { chain, stats, loading, error, refresh } = useBlockchain();
+  const [wallet, setWallet] = useState(null);
 
   const handleMine = async () => {
     try {
-      await mineBlock();
+      await mineBlock(wallet?.publicKey);
       await refresh();
     } catch (err) {
       console.error('Mining failed:', err.message);
@@ -42,8 +44,13 @@ function App() {
 
         <div className="main-content">
           <div className="left-panel">
+            <Wallet
+              wallet={wallet}
+              onWalletChange={setWallet}
+              balanceVersion={stats?.chainLength}
+            />
             <StatsPanel stats={stats} onMine={handleMine} />
-            <TransactionForm onTransactionAdded={refresh} />
+            <TransactionForm wallet={wallet} onTransactionAdded={refresh} />
           </div>
 
           <div className="right-panel">

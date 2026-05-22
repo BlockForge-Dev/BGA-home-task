@@ -1,13 +1,22 @@
 const { blockchain } = require('../models');
-const { sendSuccess } = require('../utils/response');
+const { minePendingTransactions } = require('../services/blockchain.service');
+const config = require('../config');
+const { sendSuccess, sendError } = require('../utils/response');
+const { isValidAddress, sanitizeAddress } = require('../utils/validator');
 const logger = require('../utils/logger');
 
-const mineBlock = (req, res, next) => {
+const mineBlock = async (req, res, next) => {
   try {
-    const miningRewardAddress = req.body.miningRewardAddress || 'miner1';
+    const miningRewardAddress = sanitizeAddress(
+      req.body.miningRewardAddress || config.blockchain.initialMinerAddress
+    );
+
+    if (!isValidAddress(miningRewardAddress)) {
+      return sendError(res, 'Mining reward address is required', 400);
+    }
 
     logger.info(`Mining block for reward address: ${miningRewardAddress}`);
-    blockchain.minePendingTransactions(miningRewardAddress);
+    await minePendingTransactions(miningRewardAddress);
     logger.info(`Block mined successfully: ${blockchain.getLatestBlock().hash}`);
 
     sendSuccess(res, {
@@ -16,7 +25,7 @@ const mineBlock = (req, res, next) => {
       chainLength: blockchain.chain.length,
     });
   } catch (err) {
-    next(err);
+    sendError(res, err.message, 400);
   }
 };
 

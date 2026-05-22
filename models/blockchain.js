@@ -1,4 +1,10 @@
 const crypto = require('crypto');
+const {
+  derivePublicKeyFromPrivateKey,
+  isPublicKeyHex,
+  signHash,
+  verifySignature,
+} = require('../services/wallet.service');
 
 class Block {
   constructor(timestamp, transactions, previousHash = '') {
@@ -38,57 +44,101 @@ class Block {
     }
     return true;
   }
+
+  /**
+   * Rehydrates a persisted block and restores nested Transaction instances.
+   */
+  static fromData(data) {
+    const block = new Block(
+      data.timestamp,
+      (data.transactions || []).map((tx) => Transaction.fromData(tx)),
+      data.previousHash
+    );
+
+    block.nonce = data.nonce;
+    block.hash = data.hash;
+    return block;
+  }
 }
 
 class Transaction {
-  constructor(fromAddress, toAddress, amount) {
+  constructor(fromAddress, toAddress, amount, timestamp = Date.now(), signature = '') {
     this.fromAddress = fromAddress;
     this.toAddress = toAddress;
-    this.amount = amount;
-    this.timestamp = Date.now();
-    this.signature = '';
+    this.amount = Number(amount);
+    this.timestamp = Number(timestamp);
+    this.signature = signature;
   }
 
+  /**
+   * Returns the canonical transaction payload that is signed and verified.
+   */
+  getSigningPayload() {
+    return JSON.stringify({
+      fromAddress: this.fromAddress,
+      toAddress: this.toAddress,
+      amount: this.amount,
+      timestamp: this.timestamp,
+    });
+  }
+
+  /**
+   * Calculates the SHA-256 hash of the canonical transaction payload.
+   */
   calculateHash() {
     return crypto
       .createHash('sha256')
-      .update(this.fromAddress + this.toAddress + this.amount + this.timestamp)
+      .update(this.getSigningPayload())
       .digest('hex');
   }
 
+  /**
+   * Signs this transaction with a secp256k1 private key owned by fromAddress.
+   */
   signTransaction(signingKey) {
-    if (signingKey.getPublic('hex') !== this.fromAddress) {
+    const publicKey = derivePublicKeyFromPrivateKey(signingKey);
+
+    if (publicKey !== String(this.fromAddress).toLowerCase()) {
       throw new Error('You cannot sign transactions for other wallets!');
     }
 
-    const hashTx = this.calculateHash();
-    const sig = signingKey.sign(hashTx, 'base64');
-    this.signature = sig.toDER('hex');
+    this.signature = signHash(signingKey, this.calculateHash());
   }
 
+  /**
+   * Verifies transaction shape, amount, signature presence, and sender ownership.
+   */
   isValid() {
-    if (this.fromAddress === null) return true;
+    if (!this.toAddress || !Number.isFinite(this.amount) || this.amount <= 0) {
+      return false;
+    }
 
-    if (!this.signature || this.signature.length === 0) {
+    if (this.fromAddress === null) {
       return true;
     }
 
-    try {
-      const publicKey = crypto.createPublicKey({
-        key: Buffer.from(this.fromAddress, 'hex'),
-        format: 'der',
-        type: 'spki',
-      });
-
-      return crypto.verify(
-        null,
-        Buffer.from(this.calculateHash()),
-        publicKey,
-        Buffer.from(this.signature, 'hex')
-      );
-    } catch {
+    if (!isPublicKeyHex(this.fromAddress)) {
       return false;
     }
+
+    if (!this.signature || this.signature.length === 0) {
+      return false;
+    }
+
+    return verifySignature(this.fromAddress, this.calculateHash(), this.signature);
+  }
+
+  /**
+   * Rehydrates a persisted transaction as a Transaction class instance.
+   */
+  static fromData(data) {
+    return new Transaction(
+      data.fromAddress,
+      data.toAddress,
+      data.amount,
+      data.timestamp,
+      data.signature || ''
+    );
   }
 }
 
@@ -126,6 +176,14 @@ class Blockchain {
   addTransaction(transaction) {
     if (!transaction.fromAddress || !transaction.toAddress) {
       throw new Error('Transaction must include from and to address');
+    }
+
+    if (!Number.isFinite(transaction.amount) || transaction.amount <= 0) {
+      throw new Error('Transaction amount must be a positive number');
+    }
+
+    if (!transaction.signature) {
+      throw new Error('Transaction must be signed before it can be added');
     }
 
     if (!transaction.isValid()) {

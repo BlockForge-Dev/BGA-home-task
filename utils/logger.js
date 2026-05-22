@@ -20,7 +20,11 @@ const log = (level, message) => {
   } else if (level === "debug") {
     console.debug(line);
   } else if (level === "sysinfo") {
-    sysNotifyInit(line);
+    try {
+      sysNotifyInit(line);
+    } catch (err) {
+      console.warn(`[${timestamp()}] [WARN ] Desktop notification skipped: ${err.message}`);
+    }
     console.log(line);
   }
 };
